@@ -117,7 +117,7 @@ const FAQ_ITEMS: FAQItem[] = [
   },
   {
     question: 'Does TikDL store the videos I download?',
-    answer: 'No. TikDL streams the file from TikTok through to your browser and does not keep a copy on its own servers. The only record of your download is in your own browser history.',
+    answer: 'No — nothing is saved on our servers. The video streams straight from TikTok to your device.',
   },
   {
     question: 'Why does a download sometimes show "video unavailable"?',
@@ -129,7 +129,7 @@ const FAQ_ITEMS: FAQItem[] = [
   },
   {
     question: 'Can I download multiple TikTok videos at once?',
-    answer: 'TikDL processes one link at a time. There is no daily cap on how many links you can fetch, but there is no batch-paste feature — each download requires its own paste-and-fetch cycle so you can preview each video before saving it.',
+    answer: 'One at a time — paste a link, download it, then paste the next. There\'s no daily limit, just no batch or bulk mode.',
   },
   {
     question: 'Does TikDL work on iPhone and iPad?',

@@ -188,7 +188,7 @@ export default function SeoPage({
               href="/"
               className="inline-flex items-center gap-2 px-6 py-3 bg-[#FE2C55] hover:bg-[#FE2C55]/90 rounded-[12px] font-semibold text-sm transition-colors duration-150"
             >
-              Open TikDL Downloader
+              Start Downloading
             </Link>
           </section>
         </ContentPageAds>

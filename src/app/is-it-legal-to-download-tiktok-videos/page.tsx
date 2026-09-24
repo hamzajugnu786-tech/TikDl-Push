@@ -124,7 +124,15 @@ export default function IsItLegalPage() {
               Re-uploading the video to another platform, editing it into a compilation, using it
               in an advertisement, or sharing it publicly without the creator&apos;s permission
               typically falls outside personal use and may infringe copyright — even if you
-              downloaded it legally in the first place.
+              downloaded it{' '}
+              <Link href="/tiktok-no-watermark" className="text-[#FE2C55] hover:underline">
+                without the watermark
+              </Link>{' '}
+              or pulled individual frames from a{' '}
+              <Link href="/tiktok-photo-downloader" className="text-[#FE2C55] hover:underline">
+                TikTok photo post
+              </Link>{' '}
+              in the first place.
             </p>
           </div>
         </div>
