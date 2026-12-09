@@ -1,1 +1,24 @@
-<!doctype html><title>TikDL</title>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <title>TikDL — Download TikTok Videos</title>
+  <link rel="icon" href="/icon-192.png">
+  <!-- Geist — self-hosted (same type family the website loads via next/font,
+       which also self-hosts; no runtime Google Fonts dependency). -->
+  <link rel="stylesheet" href="/fonts/fonts.css">
+  <link rel="stylesheet" href="/app.css">
+  <style>
+    /* Font variables normally injected by next/font in the root layout */
+    :root { --font-geist-sans: 'Geist'; --font-geist-mono: 'Geist Mono'; }
+    html, body { background: #000; color: #fff; margin: 0; }
+    body { font-family: var(--font-geist-sans), system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

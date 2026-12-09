@@ -18,6 +18,7 @@ import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { Clock, Play, Trash2, ChevronRight } from 'lucide-react';
 import { Toaster, toast } from 'sonner';
+import { apiUrl } from '@/lib/api-fetch';
 
 interface VideoInfo {
   id: string;
@@ -123,7 +124,7 @@ export default function AppHistoryPage() {
                 >
                   {item.thumbnail ? (
                     <img
-                      src={`/api/proxy?url=${encodeURIComponent(item.thumbnail)}&filename=thumb.jpg&mode=inline`}
+                      src={apiUrl(`/api/proxy?url=${encodeURIComponent(item.thumbnail)}&filename=thumb.jpg&mode=inline`)}
                       alt={item.title}
                       className="w-11 h-11 rounded-[10px] object-cover bg-zinc-800 flex-shrink-0"
                       onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}

@@ -32,6 +32,7 @@ import {
 import { Toaster, toast } from 'sonner';
 import { sanitizeAdHtml } from '@/lib/sanitize';
 import { analytics } from '@/lib/analytics';
+import { apiFetch, apiUrl, shareOrigin } from '@/lib/api-fetch';
 
 // Same shape as the website homepage's VideoInfo (src/app/page.tsx) — the
 // /api/download response is consumed identically.
@@ -96,6 +97,41 @@ export default function AppHomePage() {
   const resultCardRef = useRef<HTMLDivElement>(null);
   const [slideTouchStart, setSlideTouchStart] = useState<number | null>(null);
 
+  // ─── Development diagnostics (?debug=1) ───
+  // A tiny read-only event tracer for the URL input, so that if a download
+  // ever fails again on a real Android WebView we can see the EXACT event
+  // sequence from a single screenshot (which events fired, and whether the
+  // DOM value and React state diverged). Enabled only with ?debug=1 in the
+  // URL; logs event types and value LENGTHS only — never the URL itself.
+  const [debugMode] = useState(() =>
+    typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('debug')
+  );
+  const [debugLog, setDebugLog] = useState<string[]>([]);
+  useEffect(() => {
+    if (!debugMode) return;
+    const input = inputRef.current;
+    if (!input) return;
+    const log = (type: string, stateVal: string) => {
+      const domLen = input.value.length;
+      const stateLen = stateVal.length;
+      const t = new Date().toTimeString().slice(0, 8);
+      setDebugLog(prev => [...prev.slice(-13), `${t} ${type} dom=${domLen} state=${stateLen}${domLen === stateLen ? '' : ' ✗DIVERGED'}`]);
+    };
+    const events: Array<[string, EventListener]> = [
+      ['beforeinput', () => log('beforeinput', url)],
+      ['input', () => log('input', url)],
+      ['change', () => log('change', url)],
+      ['paste', () => log('paste', url)],
+      ['compositionstart', () => log('compStart', url)],
+      ['compositionend', () => log('compEnd', url)],
+      ['keydown', () => log('keydown', url)],
+      ['focus', () => log('focus', url)],
+      ['blur', () => log('blur', url)],
+    ];
+    for (const [type, fn] of events) input.addEventListener(type, fn, true);
+    return () => { for (const [type, fn] of events) input.removeEventListener(type, fn, true); };
+  }, [debugMode, url]);
+
   // ─── Capacitor Android hardware back button ───
   // Registered only inside the Capacitor WebView (window.Capacitor is absent
   // in a normal browser, so the website is never affected). Once registered,
@@ -148,7 +184,7 @@ export default function AppHomePage() {
   useEffect(() => {
     const fetchConfig = async () => {
       try {
-        const res = await fetch('/api/config/ads');
+        const res = await apiFetch(apiUrl('/api/config/ads'));
         const data = await res.json();
         if (data.success) {
           if (data.interstitial) setInterstitialConfig(data.interstitial);
@@ -231,7 +267,7 @@ export default function AppHomePage() {
     analytics.downloadSubmit();
 
     try {
-      const response = await fetch('/api/download', {
+      const response = await apiFetch(apiUrl('/api/download'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ url: videoUrl }),
@@ -295,7 +331,7 @@ export default function AppHomePage() {
       if (!data.thumbnail && fetchedUrl) {
         (async () => {
           try {
-            const thumbRes = await fetch('/api/thumbnail', {
+            const thumbRes = await apiFetch(apiUrl('/api/thumbnail'), {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ url: fetchedUrl }),
@@ -394,7 +430,7 @@ export default function AppHomePage() {
       toast.error('Download URL not available');
       return;
     }
-    const proxyUrl = `/api/proxy?url=${encodeURIComponent(downloadUrl)}&filename=${encodeURIComponent(filename)}`;
+    const proxyUrl = apiUrl(`/api/proxy?url=${encodeURIComponent(downloadUrl)}&filename=${encodeURIComponent(filename)}`);
     const a = document.createElement('a');
     a.href = proxyUrl;
     a.download = filename;
@@ -422,8 +458,10 @@ export default function AppHomePage() {
     }
   }, [countdown, showAdPopup, interstitialConfig.autoDownload, proceedAfterAd]);
 
-  const handleSubmit = useCallback((e: React.FormEvent) => {
-    e.preventDefault();
+  // ─── Submit logic (shared by the on-screen button and the keyboard's
+  // Enter key — the input lives outside the <form>, so Enter needs its own
+  // path into this function). ───
+  const submitUrl = useCallback(() => {
     // Prefer the live DOM value — it is what the user sees. If a WebView
     // paste path bypassed onChange, this adopts the visible URL; in the
     // normal case (state and DOM agree) nothing changes. Validation is
@@ -441,6 +479,11 @@ export default function AppHomePage() {
     setError('');
     fetchVideo(trimmed);
   }, [url, fetchVideo]);
+
+  const handleSubmit = useCallback((e: React.FormEvent) => {
+    e.preventDefault();
+    submitUrl();
+  }, [submitUrl]);
 
   // ─── Download click — same GA4 taxonomy (video vs audio via extension) ───
   const handleDownload = useCallback((downloadUrl: string, filename: string) => {
@@ -565,6 +608,15 @@ export default function AppHomePage() {
                   requestAnimationFrame(() => { syncInputFromDom(); setError(''); });
                 }}
                 onBlur={syncInputFromDom}
+                onKeyDown={(e) => {
+                  // Keyboard submit (soft-keyboard Enter) — the input sits
+                  // outside the <form>, so route Enter into the same submit
+                  // logic the on-screen button uses.
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    submitUrl();
+                  }
+                }}
                 placeholder="Paste TikTok link here..."
                 aria-label="TikTok video URL"
                 className="w-full h-12 bg-[#1a1a1a] border border-[#333] rounded-[12px] pl-4 pr-10 text-sm placeholder:text-[#666] outline-none input-focus-ring disabled:opacity-50"
@@ -645,7 +697,7 @@ export default function AppHomePage() {
                       <div className="relative rounded-[12px] overflow-hidden bg-zinc-900 aspect-[9/16] h-[min(38vh,320px)] w-auto">
                         {videoInfo.thumbnail ? (
                           <img
-                            src={`/api/proxy?url=${encodeURIComponent(videoInfo.thumbnail)}&filename=thumbnail.jpg&mode=inline`}
+                            src={apiUrl(`/api/proxy?url=${encodeURIComponent(videoInfo.thumbnail)}&filename=thumbnail.jpg&mode=inline`)}
                             alt={videoInfo.title}
                             className="w-full h-full object-cover"
                             onError={(e) => { const img = e.target as HTMLImageElement; img.style.display = 'none'; }}
@@ -673,7 +725,7 @@ export default function AppHomePage() {
                       >
                         {videoInfo.slideImages && videoInfo.slideImages.length > 0 && (
                           <img
-                            src={`/api/proxy?url=${encodeURIComponent(videoInfo.slideImages[currentSlide])}&filename=image_${currentSlide + 1}.jpg&mode=inline`}
+                            src={apiUrl(`/api/proxy?url=${encodeURIComponent(videoInfo.slideImages[currentSlide])}&filename=image_${currentSlide + 1}.jpg&mode=inline`)}
                             alt={`Slide ${currentSlide + 1}`}
                             className="w-full h-full object-contain pointer-events-none"
                             draggable={false}
@@ -716,7 +768,7 @@ export default function AppHomePage() {
                   <div className="flex items-center gap-2 mb-3">
                     {videoInfo.avatar && (
                       <img
-                        src={`/api/proxy?url=${encodeURIComponent(videoInfo.avatar)}&filename=avatar.jpg&mode=inline`}
+                        src={apiUrl(`/api/proxy?url=${encodeURIComponent(videoInfo.avatar)}&filename=avatar.jpg&mode=inline`)}
                         alt={videoInfo.author}
                         className="w-7 h-7 rounded-full object-cover bg-zinc-800"
                         onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
@@ -802,7 +854,7 @@ export default function AppHomePage() {
                     {/* Share — same behavior as the website */}
                     <button
                       onClick={() => {
-                        const tikdlShareUrl = `${window.location.origin}/app?v=${encodeURIComponent(videoInfo._sourceUrl || url || videoInfo.id)}`;
+                        const tikdlShareUrl = `${shareOrigin()}/app?v=${encodeURIComponent(videoInfo._sourceUrl || url || videoInfo.id)}`;
                         if (navigator.share) {
                           navigator.share({
                             title: videoInfo.title,
@@ -922,6 +974,22 @@ export default function AppHomePage() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* ?debug=1 — read-only input event tracer (see declaration above) */}
+      {debugMode && (
+        <div
+          aria-hidden="true"
+          className="fixed left-2 z-[200] max-w-[290px] rounded-lg border border-[#FE2C55]/40 bg-black/90 p-2 font-mono text-[10px] leading-relaxed text-gray-300 pointer-events-none"
+          style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 122px)' }}
+        >
+          <div className="mb-1 text-[#FE2C55]">TikDL debug · input events</div>
+          {debugLog.length === 0 ? (
+            <div className="text-gray-500">waiting for events…</div>
+          ) : (
+            debugLog.map((line, i) => <div key={i}>{line}</div>)
+          )}
+        </div>
+      )}
     </div>
   );
 }

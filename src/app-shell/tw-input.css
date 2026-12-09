@@ -1,0 +1,9 @@
+/* Tailwind v4 input for the locally-bundled Android app build.
+   Compiles ONLY the classes used by the /app screens (not the whole
+   website) plus the shared globals (design tokens, .glass, animations).
+   Output: www/app.css — see scripts/build-android-web.mjs. */
+@source "../app/app/**/*.{tsx,ts}";
+@source "../components/app/**/*.{tsx,ts}";
+@source "../app-shell/**/*.{tsx,ts}";
+
+@import "../app/globals.css";
