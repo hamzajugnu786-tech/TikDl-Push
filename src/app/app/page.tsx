@@ -54,6 +54,11 @@ interface VideoInfo {
   shares?: string;
   followers?: string;
   _timestamp?: number;
+  // The TikTok URL this result was extracted from — captured at extraction
+  // time so the result card is self-contained and never depends on the
+  // paste field still containing text (see _sourceUrl usage in Share and in
+  // the History handoff).
+  _sourceUrl?: string;
 }
 
 interface InterstitialAd {
@@ -274,14 +279,17 @@ export default function AppHomePage() {
         return;
       }
 
-      setVideoInfo(data);
+      // Carry the source TikTok URL with the result so the card is fully
+      // self-contained: the download buttons, Share and the History handoff
+      // never need the paste field to still contain text.
+      setVideoInfo({ ...data, _sourceUrl: videoUrl });
       analytics.downloadSuccess();
       if (data.postType === 'images' && data.slideImages && data.slideImages.length > 0) {
         setSelectedImages(new Set(data.slideImages.map((_, i) => i)));
         setCurrentSlide(0);
       }
       const fetchedUrl = videoUrl;
-      setHistory(prev => [{ ...data, _timestamp: Date.now() }, ...prev.slice(0, 9)]);
+      setHistory(prev => [{ ...data, _sourceUrl: videoUrl, _timestamp: Date.now() }, ...prev.slice(0, 9)]);
 
       // Async non-blocking thumbnail enrichment — same as the website (Bug #6).
       if (!data.thumbnail && fetchedUrl) {
@@ -416,7 +424,14 @@ export default function AppHomePage() {
 
   const handleSubmit = useCallback((e: React.FormEvent) => {
     e.preventDefault();
-    const trimmed = url.trim();
+    // Prefer the live DOM value — it is what the user sees. If a WebView
+    // paste path bypassed onChange, this adopts the visible URL; in the
+    // normal case (state and DOM agree) nothing changes. Validation is
+    // untouched: an actually-empty field still shows the same message and
+    // the server-side checks are exactly as before.
+    const liveValue = (inputRef.current?.value ?? '').trim();
+    const trimmed = liveValue || url.trim();
+    if (trimmed && trimmed !== url) setUrl(trimmed);
     if (!trimmed) { toast.error('Enter a TikTok URL'); return; }
     if (!isValidTikTokUrl(trimmed)) {
       setError('Invalid TikTok URL format. Please use a valid TikTok link.');
@@ -469,6 +484,22 @@ export default function AppHomePage() {
       case 'image': return `${base}-slide${String((idx ?? 0) + 1).padStart(2, '0')}.jpg`;
     }
   }, [sanitizeFilename]);
+
+  // ─── WebView input-state reconciliation (download-button bug fix) ───
+  // In the Android WebView, some IME paste paths (Gboard clipboard chip,
+  // long-press paste with certain keyboards) can write text into the DOM
+  // input WITHOUT dispatching the input/change events React's onChange
+  // listens for. The field then VISIBLY contains a URL while React state
+  // stays empty — so pressing Download shows "Enter a TikTok URL" even
+  // though the user pasted a link. (In Chrome the same paths always fire
+  // input events, which is why the website never showed this.)
+  // syncInputFromDom adopts the live DOM value into state so state always
+  // matches what the user actually sees. It is called after paste events,
+  // on blur, and at submit — all no-ops when state and DOM already agree.
+  const syncInputFromDom = useCallback(() => {
+    const live = inputRef.current?.value ?? '';
+    setUrl(prev => (prev !== live ? live : prev));
+  }, []);
 
   const handlePaste = useCallback(async () => {
     try {
@@ -528,6 +559,12 @@ export default function AppHomePage() {
                 autoComplete="off"
                 value={url}
                 onChange={(e) => { setUrl(e.target.value); setError(''); }}
+                onPaste={() => {
+                  // IME pastes that skip React's onChange still land in the
+                  // DOM — re-sync state on the next frame (no-op normally).
+                  requestAnimationFrame(() => { syncInputFromDom(); setError(''); });
+                }}
+                onBlur={syncInputFromDom}
                 placeholder="Paste TikTok link here..."
                 aria-label="TikTok video URL"
                 className="w-full h-12 bg-[#1a1a1a] border border-[#333] rounded-[12px] pl-4 pr-10 text-sm placeholder:text-[#666] outline-none input-focus-ring disabled:opacity-50"
@@ -765,7 +802,7 @@ export default function AppHomePage() {
                     {/* Share — same behavior as the website */}
                     <button
                       onClick={() => {
-                        const tikdlShareUrl = `${window.location.origin}/app?v=${encodeURIComponent(url || videoInfo.id)}`;
+                        const tikdlShareUrl = `${window.location.origin}/app?v=${encodeURIComponent(videoInfo._sourceUrl || url || videoInfo.id)}`;
                         if (navigator.share) {
                           navigator.share({
                             title: videoInfo.title,

@@ -38,6 +38,18 @@ public class MainActivity extends BridgeActivity {
         setupDownloadListener();
     }
 
+    @Override
+    public void onResume() {
+        super.onResume();
+        // Idempotent retry: during the first onCreate the Capacitor bridge /
+        // WebView may not be fully initialized yet on every device, in which
+        // case setupDownloadListener() silently no-ops. Re-registering here
+        // guarantees the DownloadListener is attached before the user can
+        // tap a download button (setDownloadListener simply replaces any
+        // previous listener, so repeated calls are harmless).
+        setupDownloadListener();
+    }
+
     private void setupDownloadListener() {
         WebView webView = getBridge() != null ? getBridge().getWebView() : null;
         if (webView == null) {
