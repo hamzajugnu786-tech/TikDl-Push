@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- TikDL brand palette (matches the website: black background,
+         TikTok red primary #FE2C55, cyan accent #25F4EE). -->
+    <color name="colorPrimary">#FE2C55</color>
+    <color name="colorPrimaryDark">#000000</color>
+    <color name="colorAccent">#25F4EE</color>
+    <color name="backgroundColor">#000000</color>
+    <color name="statusBarColor">#000000</color>
+</resources>
