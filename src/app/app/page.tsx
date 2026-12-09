@@ -97,15 +97,24 @@ export default function AppHomePage() {
   const resultCardRef = useRef<HTMLDivElement>(null);
   const [slideTouchStart, setSlideTouchStart] = useState<number | null>(null);
 
-  // ─── Development diagnostics (?debug=1) ───
+  // ─── Development diagnostics (?debug=1, or long-press the heading) ───
   // A tiny read-only event tracer for the URL input, so that if a download
   // ever fails again on a real Android WebView we can see the EXACT event
   // sequence from a single screenshot (which events fired, and whether the
-  // DOM value and React state diverged). Enabled only with ?debug=1 in the
-  // URL; logs event types and value LENGTHS only — never the URL itself.
-  const [debugMode] = useState(() =>
+  // DOM value and React state diverged). Enabled with ?debug=1 in the URL
+  // (website) or by long-pressing the heading for 700ms (in the APK there is
+  // no URL bar, so the query param alone would be unreachable). Logs event
+  // types and value LENGTHS only — never the URL itself.
+  const [debugMode, setDebugMode] = useState(() =>
     typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('debug')
   );
+  const debugLongPress = useRef<number | null>(null);
+  const startDebugLongPress = useCallback(() => {
+    debugLongPress.current = window.setTimeout(() => { setDebugMode(true); }, 700);
+  }, []);
+  const cancelDebugLongPress = useCallback(() => {
+    if (debugLongPress.current) { window.clearTimeout(debugLongPress.current); debugLongPress.current = null; }
+  }, []);
   const [debugLog, setDebugLog] = useState<string[]>([]);
   useEffect(() => {
     if (!debugMode) return;
@@ -588,7 +597,13 @@ export default function AppHomePage() {
         <div className="max-w-[420px] mx-auto">
           {/* ─── Downloader — first screen, no scrolling needed ─── */}
           <section className="text-center">
-            <h1 className="text-[19px] font-extrabold tracking-tight leading-tight mb-1">
+            <h1
+              className="text-[19px] font-extrabold tracking-tight leading-tight mb-1 select-none"
+              onPointerDown={startDebugLongPress}
+              onPointerUp={cancelDebugLongPress}
+              onPointerLeave={cancelDebugLongPress}
+              onContextMenu={(e) => e.preventDefault()}
+            >
               Download TikTok Videos <span className="text-[#FE2C55]">Without Watermark</span>
             </h1>
             <p className="text-xs text-[#9CA3AF] mb-4">Fast, free, no signup, no limits.</p>
@@ -975,14 +990,21 @@ export default function AppHomePage() {
         )}
       </AnimatePresence>
 
-      {/* ?debug=1 — read-only input event tracer (see declaration above) */}
+      {/* ?debug=1 / long-press the heading — read-only input event tracer
+          (see declaration above). Tap the panel to close it. */}
       {debugMode && (
         <div
-          aria-hidden="true"
-          className="fixed left-2 z-[200] max-w-[290px] rounded-lg border border-[#FE2C55]/40 bg-black/90 p-2 font-mono text-[10px] leading-relaxed text-gray-300 pointer-events-none"
+          role="button"
+          tabIndex={0}
+          onClick={() => { setDebugMode(false); setDebugLog([]); }}
+          onKeyDown={(e) => { if (e.key === 'Escape') { setDebugMode(false); setDebugLog([]); } }}
+          className="fixed left-2 z-[200] max-w-[290px] cursor-pointer rounded-lg border border-[#FE2C55]/40 bg-black/90 p-2 font-mono text-[10px] leading-relaxed text-gray-300"
           style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 122px)' }}
         >
-          <div className="mb-1 text-[#FE2C55]">TikDL debug · input events</div>
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <span className="text-[#FE2C55]">TikDL debug · input events</span>
+            <span className="text-gray-500">tap ×</span>
+          </div>
           {debugLog.length === 0 ? (
             <div className="text-gray-500">waiting for events…</div>
           ) : (
